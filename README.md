@@ -53,6 +53,24 @@ $concierge->csat->summary(); // average, count, distribution $concierge->csat->r
 
 Responses are decoded JSON arrays. Anything not covered: `$concierge->request('GET', '/tickets', ['limit' => 5])`.
 
+## Account token (full account access)
+
+An account token (`cpat_...`, created in the dashboard or via `createToken`) acts as you on every dashboard route (`/api/v1/auth/*`, `/api/v1/guilds/{guildId}/*`) across all servers you manage. It is only sent on these routes; it is not accepted on the `/ext/` REST API. Falls back to `CONCIERGE_ACCOUNT_TOKEN`. Treat it like a password.
+
+```php
+$client = new Concierge\Client(accountToken: 'cpat_...');
+
+$me = $client->account->me();
+$guilds = $client->account->guilds(); // 502 if your Discord session expired
+$new = $client->account->createToken('ci'); // $new['token'] is shown once
+$client->account->listTokens();
+$client->account->revokeToken($new['id']);
+
+// Any dashboard route, path relative to /api/v1
+$panels = $client->account->request('GET', '/guilds/123/panels');
+$client->account->request('PATCH', '/guilds/123/panels/p1', ['name' => 'Support']);
+```
+
 ## Tools API
 
 Every tool in `tools.json` has a typed method (generated into `src/GeneratedTools.php`), with required parameters first and optional ones as nullable named arguments:

@@ -114,4 +114,31 @@ final class ClientTest extends TestCase
             putenv('CONCIERGE_GUILD_ID');
         }
     }
+
+    public function testAccountRoutesUseAccountToken(): void
+    {
+        $t = new FakeTransport([
+            ['status' => 200, 'body' => '{"id":"u1"}'],
+            ['status' => 503], ['status' => 200, 'body' => '{"id":"k1","token":"cpat_x"}'],
+            ['status' => 204],
+            ['status' => 200, 'body' => '[]'],
+        ]);
+        $c = new Client(apiKey: 'conc_test', baseUrl: 'https://example.test', maxRetries: 1, transport: $t, accountToken: 'cpat_test');
+        $this->assertSame(['id' => 'u1'], $c->account->me());
+        $this->assertSame('https://example.test/api/v1/auth/me', $t->requests[0]['url']);
+        $this->assertSame('Bearer cpat_test', $t->requests[0]['headers']['Authorization']);
+        $this->assertSame('cpat_x', $c->account->createToken('ci')['token']);
+        $this->assertSame('{"name":"ci"}', $t->requests[2]['body']);
+        $c->account->revokeToken('k1');
+        $this->assertSame(['DELETE', 'https://example.test/api/v1/auth/tokens/k1'], [$t->requests[3]['method'], $t->requests[3]['url']]);
+        $c->account->request('GET', '/guilds/9/panels', query: ['limit' => 2]);
+        $this->assertSame('https://example.test/api/v1/guilds/9/panels?limit=2', $t->requests[4]['url']);
+    }
+
+    public function testMissingAccountToken(): void
+    {
+        putenv('CONCIERGE_ACCOUNT_TOKEN');
+        $this->expectExceptionMessage('CONCIERGE_ACCOUNT_TOKEN');
+        (new Client(apiKey: 'conc_test', transport: new FakeTransport([])))->account->me();
+    }
 }
